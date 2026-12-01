@@ -1,0 +1,1443 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>存款计划 · 多目标 · 冻结 · 预测</title>
+<style>
+  :root{
+    --ink:#0f172a;--muted:#64748b;--line:#e8edf7;
+    --brand:#4f46e5;--cyan:#06b6d4;--ok:#10b981;--bad:#ef4444;--warn:#f59e0b;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{
+    font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+    background:
+      radial-gradient(1100px 560px at 6% -10%,#e8edff 0%,transparent 60%),
+      radial-gradient(900px 500px at 100% 0%,#e0fbff 0%,transparent 55%),
+      #f5f7fc;
+    color:var(--ink);-webkit-font-smoothing:antialiased;
+    padding:18px 12px 80px;min-height:100vh;
+  }
+  .page{max-width:1120px;margin:0 auto;display:flex;flex-direction:column;gap:13px}
+
+  .hero{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+  .hero h1{
+    font-size:23px;margin:0 0 3px;letter-spacing:-.6px;
+    background:linear-gradient(120deg,#4f46e5,#06b6d4);
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+  }
+  .hero p{margin:0;color:var(--muted);font-size:12.5px}
+  .hero-actions{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+  .mini-btn{
+    border:1px solid #dfe6f2;background:#fff;color:#64748b;font:inherit;font-size:11.5px;
+    padding:6px 9px;border-radius:9px;cursor:pointer;white-space:nowrap;transition:.15s;
+  }
+  .mini-btn:hover{border-color:#c7d2fe;color:var(--brand)}
+  .save-dot{
+    display:inline-flex;align-items:center;gap:4px;font-size:11px;color:var(--ok);
+    opacity:0;transition:opacity .3s;padding:6px 2px;
+  }
+  .save-dot.show{opacity:1}
+
+  .card{
+    background:rgba(255,255,255,.92);border:1px solid var(--line);border-radius:15px;
+    padding:15px;box-shadow:0 6px 18px rgba(15,23,42,.04);
+  }
+  .card h2{font-size:13.5px;margin:0 0 11px;font-weight:700;letter-spacing:.2px}
+  .card-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px;flex-wrap:wrap}
+  .card-head h2{margin:0}
+
+  .stat-row{display:grid;grid-template-columns:repeat(4,1fr);gap:9px}
+  .stat{background:#f8faff;border:1px solid #eef2fa;border-radius:11px;padding:10px 11px;min-width:0}
+  .stat .k{font-size:11px;color:var(--muted);margin-bottom:4px;white-space:nowrap}
+  .stat .v{font-size:16px;font-weight:800;letter-spacing:-.5px;font-variant-numeric:tabular-nums;word-break:break-all}
+  .stat .v.ok{color:var(--ok)}
+  .stat .v.bad{color:var(--bad)}
+  .stat .v.frozen{color:#0369a1}
+  @media(max-width:680px){.stat-row{grid-template-columns:1fr 1fr}.stat .v{font-size:14.5px}}
+
+  .progress{height:8px;background:#eef2fa;border-radius:99px;overflow:hidden;margin:12px 0 7px}
+  .progress-fill{height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,#4f46e5,#06b6d4);transition:width .5s cubic-bezier(.4,0,.2,1)}
+  .prog-meta{display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px 10px;font-size:11.5px;color:var(--muted)}
+
+  .grid-2{display:grid;grid-template-columns:1fr 1fr;gap:13px}
+  @media(max-width:760px){.grid-2{grid-template-columns:1fr}}
+
+  label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:#475569;font-weight:500}
+  input,select{
+    font:inherit;font-size:15px;color:var(--ink);width:100%;
+    padding:8px 10px;border-radius:9px;border:1px solid #dfe6f2;background:#fff;
+    outline:none;transition:.15s;-webkit-appearance:none;
+  }
+  input:focus,select:focus{border-color:var(--brand);box-shadow:0 0 0 3px rgba(79,70,229,.12)}
+  input::placeholder{color:#b6c2d4}
+  .card > label + label{margin-top:9px}
+
+  .rows{display:flex;flex-direction:column;gap:7px}
+  .row{
+    display:flex;flex-wrap:wrap;gap:5px;align-items:center;
+    background:#f8faff;border:1px solid #eef2fa;border-radius:10px;padding:7px;
+  }
+  .row input,.row select{padding:6px 7px;font-size:14px;border-radius:8px;background:#fff}
+  .row .f-name{flex:1 1 78px;min-width:70px}
+  .row .f-day{width:50px}
+  .row .f-amt{width:82px}
+  .row .f-months{width:58px}
+  .row .f-cat{width:70px}
+
+  /* 目标行 */
+  .goal-row{
+    display:flex;flex-wrap:wrap;gap:6px;align-items:center;
+    background:#f8faff;border:1px solid #eef2fa;border-radius:10px;padding:8px;
+  }
+  .goal-row.frozen{background:#f0f9ff;border-color:#bae6fd}
+  .goal-row input{padding:6px 7px;font-size:14px;border-radius:8px;background:#fff}
+  .goal-row .g-name{flex:1 1 92px;min-width:84px}
+  .goal-row .g-target{width:88px}
+  .goal-row .g-saved{width:88px}
+  .goal-row .g-due{width:118px;font-size:13px}
+  .goal-row .g-days{font-size:10.5px;color:#94a3b8;white-space:nowrap;flex:none;min-width:0}
+  .goal-row .g-days.warn{color:#c2410c}
+  .goal-row .g-days.done{color:var(--ok);font-weight:600}
+  .frozen-btn{
+    flex:none;padding:5px 9px;border-radius:7px;font-size:11.5px;font-weight:600;
+    cursor:pointer;border:1px solid #dfe6f2;background:#fff;color:#94a3b8;
+    white-space:nowrap;transition:.15s;
+  }
+  .frozen-btn.on{background:#e0f2fe;border-color:#7dd3fc;color:#0369a1}
+  .goal-row .del-btn{width:26px}
+
+  .del-btn{
+    width:26px;height:26px;border:none;border-radius:8px;background:#eef2fa;color:#94a3b8;
+    font-size:15px;line-height:1;cursor:pointer;display:grid;place-items:center;transition:.15s;flex:none;
+  }
+  .del-btn:hover{background:#fee2e2;color:var(--bad)}
+  .add-btn{
+    width:100%;margin-top:8px;padding:8px;border-radius:9px;cursor:pointer;font:inherit;
+    font-size:13px;font-weight:600;color:var(--brand);background:#f2f4ff;
+    border:1px dashed #c7d2fe;transition:.15s;
+  }
+  .add-btn:hover{background:#e9ecff}
+  .field-tip{font-size:10.5px;color:#94a3b8;margin-top:3px;line-height:1.5}
+
+  /* 日历 */
+  .cal-nav{display:flex;align-items:center;gap:7px}
+  .cal-nav button{
+    width:29px;height:29px;border-radius:8px;border:1px solid var(--line);background:#fff;
+    font-size:16px;color:#64748b;cursor:pointer;display:grid;place-items:center;line-height:1;
+  }
+  .cal-nav button:active{background:#f1f5fb}
+  #calTitle{font-size:13px;font-weight:700;min-width:92px;text-align:center}
+  .cal-sum{font-size:12px;color:var(--muted);margin-bottom:9px}
+  .cal-sum b{color:var(--brand);font-size:13.5px}
+  .cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+  .cal-wd{text-align:center;font-size:10.5px;color:#94a3b8;padding:2px 0;font-weight:600}
+  .cal-cell{
+    position:relative;aspect-ratio:1/1;border-radius:9px;border:1px solid #eef2fa;background:#fbfcff;
+    font:inherit;color:#334155;cursor:pointer;padding:2px;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;transition:.13s;
+  }
+  .cal-cell.empty{background:transparent;border:none;cursor:default;pointer-events:none}
+  .cal-cell:hover{border-color:#c7d2fe;background:#f5f7ff}
+  .cal-cell.today{border-color:var(--brand);box-shadow:0 0 0 2px rgba(79,70,229,.15)}
+  .cal-cell.has{background:#eef1ff;border-color:#c7d2fe}
+  .cal-day{font-size:12px;font-weight:600;line-height:1}
+  .cal-amt{font-size:9px;color:var(--brand);font-weight:700;line-height:1}
+  .cal-cell.has .cal-day{color:#4338ca}
+
+  .flex-daily{display:flex;align-items:flex-end;gap:12px;margin-top:13px;flex-wrap:wrap}
+  .flex-daily label{flex:1;min-width:170px}
+  .hint{font-size:11px;color:#94a3b8;padding-bottom:9px}
+
+  /* 表格 */
+  .note{font-size:11px;color:#94a3b8;margin:-3px 0 9px;line-height:1.5}
+  .table-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+  table{border-collapse:collapse;width:100%;min-width:540px;font-size:12.5px}
+  th,td{padding:8px 9px;text-align:right;border-bottom:1px solid #f1f5fb;white-space:nowrap;font-variant-numeric:tabular-nums}
+  th:first-child,td:first-child{text-align:left}
+  th{font-size:11px;color:var(--muted);font-weight:600;background:#f8faff}
+  tbody tr:last-child td{border-bottom:none}
+  td.neg{color:var(--bad)}
+  td.pos{color:var(--ok)}
+  td.cum{font-weight:700}
+  tr.total-row td{background:#f8faff;font-weight:700;border-top:2px solid #e8edf7}
+
+  /* 明细 */
+  .ledger{display:flex;flex-direction:column;gap:9px}
+  details.month-block{border:1px solid #eef2fa;border-radius:12px;background:#fbfcff;overflow:hidden}
+  details.month-block summary{
+    list-style:none;cursor:pointer;padding:11px 13px;display:flex;align-items:center;justify-content:space-between;
+    font-size:13px;font-weight:700;background:#f8faff;user-select:none;
+  }
+  details.month-block summary::-webkit-details-marker{display:none}
+  details.month-block summary .msum{font-size:12px;font-weight:600;color:var(--muted)}
+  details.month-block[open] summary{border-bottom:1px solid #eef2fa}
+  .led-section{padding:9px 11px}
+  .led-title{font-size:11px;color:#94a3b8;font-weight:700;letter-spacing:.4px;margin:0 0 6px;text-transform:uppercase}
+  .led-row{
+    display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px dashed #eef2fa;font-size:13px;
+  }
+  .led-row:last-child{border-bottom:none}
+  .led-date{width:44px;flex:none;font-size:11.5px;color:#94a3b8;font-variant-numeric:tabular-nums}
+  .led-tag{
+    flex:none;font-size:10px;padding:2px 6px;border-radius:5px;font-weight:700;
+    background:#eef2ff;color:#4338ca;white-space:nowrap;
+  }
+  .led-tag.fixed{background:#fff7ed;color:#c2410c}
+  .led-tag.flex{background:#ecfdf5;color:#047857}
+  .led-name{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .led-amort{font-size:10.5px;color:#94a3b8;flex:none}
+  .led-amt{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;flex:none}
+  .led-amt.in{color:var(--ok)}
+  .led-amt.out{color:#475569}
+
+  .legend{display:flex;gap:12px;font-size:11px;color:#64748b;flex-wrap:wrap}
+  .legend span{display:flex;align-items:center;gap:4px;white-space:nowrap}
+  .dot{width:9px;height:9px;border-radius:3px;display:inline-block}
+  .chart-wrap{position:relative;width:100%}
+  #chart{display:block;width:100%}
+
+  /* 弹窗 */
+  .modal{position:fixed;inset:0;background:rgba(15,23,42,.42);backdrop-filter:blur(3px);display:none;align-items:center;justify-content:center;padding:16px;z-index:100}
+  .modal.open{display:flex}
+  .modal-box{background:#fff;border-radius:17px;padding:17px;width:100%;max-width:350px;max-height:86vh;overflow:auto;box-shadow:0 24px 60px rgba(15,23,42,.3);animation:pop .17s ease-out}
+  @keyframes pop{from{transform:scale(.95);opacity:0}to{transform:scale(1);opacity:1}}
+  .modal-box h3{margin:0 0 12px;font-size:15px}
+  .modal-list{display:flex;flex-direction:column;gap:6px;margin-bottom:12px}
+  .modal-item{display:flex;align-items:center;gap:7px;background:#f8faff;border:1px solid #eef2fa;border-radius:9px;padding:7px 9px;font-size:13px}
+  .modal-item .mi-cat{font-size:10px;background:#eef2ff;color:#4338ca;padding:2px 5px;border-radius:4px;font-weight:700;flex:none}
+  .modal-item .mi-note{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#64748b}
+  .modal-item .mi-amt{font-weight:700;flex:none}
+  .modal-add{display:flex;flex-direction:column;gap:8px;border-top:1px dashed #eef2fa;padding-top:12px}
+  .modal-add .line{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .modal-actions{display:flex;gap:8px;margin-top:12px}
+  .modal-actions button{flex:1;padding:10px;border-radius:10px;font:inherit;font-size:13.5px;font-weight:600;cursor:pointer;border:1px solid var(--line);background:#fff;color:#475569}
+
+  #toast{
+    position:fixed;left:50%;bottom:24px;transform:translate(-50%,16px);
+    background:#0f172a;color:#fff;padding:10px 16px;border-radius:10px;font-size:13px;
+    opacity:0;pointer-events:none;transition:.23s;z-index:200;white-space:nowrap;
+    box-shadow:0 10px 26px rgba(15,23,42,.25);
+  }
+  #toast.show{opacity:1;transform:translate(-50%,0)}
+</style>
+</head>
+<body>
+<div class="page">
+
+  <header class="hero">
+    <div>
+      <h1>存款计划</h1>
+      <p>多目标 · 完成日期 · 冻结 · 明细账本 · 预测</p>
+    </div>
+    <div style="display:flex;flex-direction:column;align-items:flex-end;gap:5px">
+      <div class="hero-actions">
+        <button class="mini-btn" id="exportBtn" type="button">导出备份</button>
+        <button class="mini-btn" id="importBtn" type="button">导入备份</button>
+        <button class="mini-btn" id="resetBtn" type="button">重置</button>
+      </div>
+      <span class="save-dot" id="saveDot">● 已自动保存</span>
+    </div>
+  </header>
+  <input type="file" id="importFile" accept=".json,application/json" hidden>
+
+  <!-- 总表 -->
+  <section class="card">
+    <div class="stat-row">
+      <div class="stat"><div class="k">总资产（含冻结）</div><div class="v" id="statTotal">—</div></div>
+      <div class="stat"><div class="k">其中冻结</div><div class="v frozen" id="statFrozen">—</div></div>
+      <div class="stat"><div class="k">可用资产</div><div class="v" id="statAvail">—</div></div>
+      <div class="stat"><div class="k">到截止日差额</div><div class="v" id="statDiff">—</div></div>
+    </div>
+    <div class="progress"><div class="progress-fill" id="progFill"></div></div>
+    <div class="prog-meta">
+      <span id="deadlineText">截止 —</span>
+      <span id="goalMetaText">非冻结目标 —</span>
+      <span id="daysLeftText">剩余 — 天</span>
+    </div>
+    <label style="margin-top:12px;max-width:260px">完成时间节点
+      <input type="date" id="deadline">
+    </label>
+  </section>
+
+  <!-- 目标列表 -->
+  <section class="card">
+    <div class="card-head">
+      <h2>我的目标（阶梯式）</h2>
+      <span style="font-size:11.5px;color:#94a3b8" id="goalSummary">—</span>
+    </div>
+    <p class="note">每个目标可单独设置完成日期（选填）；冻结目标的已存金额只计入总资产，不参与月度预测。</p>
+    <div class="rows" id="goalList"></div>
+    <button class="add-btn" id="addGoal" type="button">+ 添加目标</button>
+  </section>
+
+  <!-- 收入 / 固定开销 -->
+  <div class="grid-2">
+    <section class="card">
+      <h2>每月收入</h2>
+      <div class="rows" id="incomeList"></div>
+      <button class="add-btn" id="addIncome" type="button">+ 添加收入</button>
+      <div class="field-tip">“均摊月数”填 1 表示当月到账；填 12 表示均摊到 12 个月展示（如年终奖）。</div>
+    </section>
+
+    <section class="card">
+      <h2>每月固定开销</h2>
+      <div class="rows" id="fixedList"></div>
+      <button class="add-btn" id="addFixed" type="button">+ 添加固定开销</button>
+    </section>
+  </div>
+
+  <!-- 日历 -->
+  <section class="card">
+    <div class="card-head">
+      <h2>灵活开销日历</h2>
+      <div class="cal-nav">
+        <button id="prevMonth" type="button" aria-label="上个月">‹</button>
+        <span id="calTitle">—</span>
+        <button id="nextMonth" type="button" aria-label="下个月">›</button>
+      </div>
+    </div>
+    <div class="cal-sum">本月灵活开销合计：<b id="calSum">¥0</b></div>
+    <div class="cal-grid" id="calGrid"></div>
+    <div class="flex-daily">
+      <label>日均预估（元/天）
+        <input type="number" id="flexDailyInput" step="0.01" min="0" inputmode="decimal" placeholder="留空 = 自动估算">
+      </label>
+      <div class="hint" id="flexDailyHint">自动估算：¥0 / 天</div>
+    </div>
+  </section>
+
+  <!-- 月度汇总 -->
+  <section class="card">
+    <h2>月度汇总与预测（非冻结部分）</h2>
+    <p class="note">起点 = 非冻结目标的已存金额合计；目标 = 非冻结目标金额合计。冻结部分不参与本表。</p>
+    <div class="table-wrap">
+      <table id="summaryTable">
+        <thead>
+          <tr><th>月份</th><th>收入</th><th>固定开销</th><th>灵活开销</th><th>净额</th><th>累计</th></tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- 流水明细 -->
+  <section class="card">
+    <div class="card-head">
+      <h2>流水明细</h2>
+      <span class="count" id="ledgerCount" style="font-size:11.5px;color:#94a3b8"></span>
+    </div>
+    <p class="note">按月份展开，可以看到每一笔收入、固定开销和灵活开销；收入标有均摊信息。</p>
+    <div class="ledger" id="ledger"></div>
+  </section>
+
+  <!-- 图表 -->
+  <section class="card">
+    <div class="card-head">
+      <h2>累计存款预测</h2>
+      <div class="legend">
+        <span><i class="dot" style="background:#4f46e5"></i>非冻结</span>
+        <span><i class="dot" style="background:#06b6d4"></i>总资产</span>
+        <span><i class="dot" style="background:#f59e0b"></i>非冻结目标</span>
+      </div>
+    </div>
+    <div class="chart-wrap"><canvas id="chart"></canvas></div>
+  </section>
+
+</div>
+
+<!-- 编辑灵活开销弹窗 -->
+<div class="modal" id="modal">
+  <div class="modal-box">
+    <h3 id="modalTitle">—</h3>
+    <div class="modal-list" id="modalList"></div>
+    <div class="modal-add">
+      <div class="line">
+        <label>金额（元）<input type="number" id="modalAmt" step="0.01" min="0" inputmode="decimal" placeholder="0"></label>
+        <label>类别
+          <select id="modalCat">
+            <option>餐饮</option><option>交通</option><option>购物</option>
+            <option>居住</option><option>娱乐</option><option>医疗</option>
+            <option>教育</option><option>人情</option><option>其他</option>
+          </select>
+        </label>
+      </div>
+      <label>备注（可选）<input type="text" id="modalNote" maxlength="24" placeholder="如 午饭"></label>
+      <button id="modalAddBtn" type="button" style="border:none;cursor:pointer;font:inherit;font-weight:600;color:#fff;padding:10px;border-radius:10px;background:linear-gradient(135deg,#4f46e5,#06b6d4)">+ 添加这笔开销</button>
+    </div>
+    <div class="modal-actions">
+      <button id="modalClose" type="button">关闭</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  'use strict';
+
+  const KEY = 'savings-plan-v5';
+  const OLD_KEYS = ['savings-plan-v4','savings-plan-v3','savings-plan-v2'];
+  const $ = s => document.querySelector(s);
+
+  /* ---------- 工具 ---------- */
+  const pad2 = n => String(n).padStart(2,'0');
+  const fmtDate = d => d.getFullYear() + '-' + pad2(d.getMonth()+1) + '-' + pad2(d.getDate());
+  function parseDate(s){
+    const p = String(s||'').split('-').map(Number);
+    if (p.length < 3 || p.some(isNaN)) return new Date(NaN);
+    return new Date(p[0], p[1]-1, p[2]);
+  }
+  const today0 = () => { const d = new Date(); d.setHours(0,0,0,0); return d; };
+  const lastDayOf = d => new Date(d.getFullYear(), d.getMonth()+1, 0).getDate();
+  function money(n){
+    const v = Math.round(Number(n)*100)/100;
+    return (v < 0 ? '-¥' : '¥') + Math.abs(v).toLocaleString('zh-CN',{maximumFractionDigits:2});
+  }
+  function shortMoney(v){
+    const a = Math.abs(v);
+    if (a >= 10000){ const w = a/10000; return (w>=10?w.toFixed(0):w.toFixed(1)).replace(/\.0$/,'')+'万'; }
+    return Math.round(v).toLocaleString('zh-CN');
+  }
+  const dateCNFull = d => d.getFullYear() + '年' + (d.getMonth()+1) + '月' + d.getDate() + '日';
+
+  let toastTimer;
+  function toast(msg){
+    let el = document.getElementById('toast');
+    if (!el){ el = document.createElement('div'); el.id='toast'; document.body.appendChild(el); }
+    el.textContent = msg; el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(()=>el.classList.remove('show'), 1900);
+  }
+
+  /* ---------- 状态 ---------- */
+  function defaultDeadline(){
+    const t = today0();
+    let d = new Date(t.getFullYear(), 4, 14);
+    if (d <= t) d = new Date(t.getFullYear()+1, 4, 14);
+    return fmtDate(d);
+  }
+  const CATS_INCOME = ['工资','奖金','副业','投资','其他'];
+  const CATS_FIXED = ['居住','餐饮','交通','通讯','保险','教育','其他'];
+
+  function defaultState(){
+    return {
+      version: 5,
+      goals: [
+        { id: 1, name: '目标一', targetAmount: 100000, savedAmount: 100000, frozen: true,  dueDate: '' },
+        { id: 2, name: '目标二', targetAmount: 10000,  savedAmount: 0,      frozen: false, dueDate: '' },
+        { id: 3, name: '目标三', targetAmount: 50000,  savedAmount: 0,      frozen: false, dueDate: '' }
+      ],
+      deadline: defaultDeadline(),
+      incomes: [
+        { id: 1, name: '收入一', day: 10, amount: 8000, months: 1, category: '工资' },
+        { id: 2, name: '收入二', day: 15, amount: 4000, months: 1, category: '工资' },
+        { id: 3, name: '收入三', day: 25, amount: 3000, months: 1, category: '副业' }
+      ],
+      fixed: [
+        { id: 1, name: '房租', amount: 2500, day: 1, category: '居住' },
+        { id: 2, name: '水电物业', amount: 300, day: 1, category: '居住' }
+      ],
+      flexible: [],
+      flexDailyOverride: null
+    };
+  }
+
+  function migrate(old){
+    if (!old || typeof old !== 'object') return defaultState();
+    if (old.version === 5 && Array.isArray(old.goals)) return old;
+
+    const def = defaultState();
+    let goals = def.goals;
+
+    if (Array.isArray(old.goals) && old.goals.length){
+      goals = old.goals.map((g,i)=>({
+        id: g.id != null ? g.id : Date.now()+i,
+        name: String(g.name || '目标'+(i+1)),
+        targetAmount: Number(g.targetAmount) || 0,
+        savedAmount: Number(g.savedAmount) || 0,
+        frozen: !!g.frozen,
+        dueDate: String(g.dueDate || '')
+      }));
+    } else {
+      const target = Number(old.goalAmount) || 0;
+      const saved  = Number(old.startBalance) || 0;
+      goals = [{ id: 1, name: '目标一', targetAmount: target || 50000, savedAmount: saved, frozen: false, dueDate: '' }];
+    }
+
+    let incomes = def.incomes;
+    if (Array.isArray(old.incomes)){
+      incomes = old.incomes.map((x,i)=>({
+        id: x.id != null ? x.id : Date.now()+i,
+        name: String(x.name || '收入'+(i+1)),
+        day: Number(x.day) || 10,
+        amount: Number(x.amount) || 0,
+        months: Number(x.months) || 1,
+        category: x.category || '工资'
+      }));
+    }
+    let fixed = def.fixed;
+    if (Array.isArray(old.fixed)){
+      fixed = old.fixed.map((x,i)=>({
+        id: x.id != null ? x.id : Date.now()+i,
+        name: String(x.name || '开销'),
+        amount: Number(x.amount) || 0,
+        day: Number(x.day) || 1,
+        category: x.category || '居住'
+      }));
+    }
+    let flexible = [];
+    if (Array.isArray(old.flexible)){
+      flexible = old.flexible.map((x,i)=>({
+        id: x.id != null ? x.id : Date.now()+i,
+        date: String(x.date || ''),
+        amount: Number(x.amount) || 0,
+        category: x.category || '其他',
+        note: String(x.note || '')
+      })).filter(x => x.date && x.amount > 0);
+    } else if (old.flexible && typeof old.flexible === 'object'){
+      Object.entries(old.flexible).forEach(([d,v],i)=>{
+        if (Number(v) > 0) flexible.push({ id: Date.now()+i, date: d, amount: Number(v), category: '其他', note: '' });
+      });
+    }
+
+    return {
+      version: 5,
+      goals,
+      deadline: old.deadline || def.deadline,
+      incomes, fixed, flexible,
+      flexDailyOverride: (old.flexDailyOverride === null || old.flexDailyOverride === undefined || old.flexDailyOverride === '') ? null : Number(old.flexDailyOverride)
+    };
+  }
+
+  function loadState(){
+    try{
+      const raw = localStorage.getItem(KEY);
+      if (raw) return migrate(JSON.parse(raw));
+      for (const k of OLD_KEYS){
+        const oldRaw = localStorage.getItem(k);
+        if (oldRaw){
+          const s = migrate(JSON.parse(oldRaw));
+          try{ localStorage.setItem(KEY, JSON.stringify(s)); }catch(e){}
+          return s;
+        }
+      }
+    }catch(e){}
+    return defaultState();
+  }
+  let state = loadState();
+
+  let saveTimer;
+  function save(){
+    try{
+      localStorage.setItem(KEY, JSON.stringify(state));
+      const dot = $('#saveDot');
+      dot.classList.add('show');
+      clearTimeout(saveTimer);
+      saveTimer = setTimeout(()=>dot.classList.remove('show'), 1600);
+    }catch(e){ toast('保存失败，请导出备份'); }
+  }
+
+  /* ---------- 日均灵活 ---------- */
+  function estimateDailyFlexible(){
+    const today = today0();
+    const cutoff = new Date(today); cutoff.setDate(cutoff.getDate() - 29);
+    let sum = 0;
+    for (const r of state.flexible){
+      const d = parseDate(r.date);
+      if (!isNaN(d) && d >= cutoff && d <= today) sum += Number(r.amount) || 0;
+    }
+    return sum / 30;
+  }
+  function getFlexDaily(){
+    const ov = state.flexDailyOverride;
+    if (ov !== null && ov !== '' && !isNaN(Number(ov))) return Math.max(0, Number(ov));
+    return estimateDailyFlexible();
+  }
+  function flexOnDate(key){
+    return state.flexible.filter(r => r.date === key).reduce((s,r)=>s+(Number(r.amount)||0), 0);
+  }
+
+  /* ---------- 模拟 ---------- */
+  function simulate(){
+    const today = today0();
+    const deadline = parseDate(state.deadline);
+    const validDeadline = !isNaN(deadline);
+
+    const totalAssets = state.goals.reduce((s,g)=>s+(Number(g.savedAmount)||0),0);
+    const frozenAssets = state.goals.filter(g=>g.frozen).reduce((s,g)=>s+(Number(g.savedAmount)||0),0);
+    const activeGoals = state.goals.filter(g=>!g.frozen);
+    const availableAssets = activeGoals.reduce((s,g)=>s+(Number(g.savedAmount)||0),0);
+    const activeTarget = activeGoals.reduce((s,g)=>s+(Number(g.targetAmount)||0),0);
+    const totalTarget = state.goals.reduce((s,g)=>s+(Number(g.targetAmount)||0),0);
+
+    const totalFixed = state.fixed.reduce((s,f)=>s+(Number(f.amount)||0),0);
+    const flexDaily = getFlexDaily();
+
+    const map = new Map();
+    let bal = availableAssets;
+    let totalIncome = 0, totalFixedSpent = 0, totalFlex = 0;
+
+    if (validDeadline && deadline >= today){
+      const cur = new Date(today);
+      let guard = 0;
+      while (cur <= deadline && guard++ < 4000){
+        const key = fmtDate(cur);
+        const ym = key.slice(0,7);
+        if (!map.has(ym)) map.set(ym, { ym, income:0, fixed:0, flexible:0 });
+        const m = map.get(ym);
+
+        for (const inc of state.incomes){
+          const day = Math.max(1, Math.min(31, Number(inc.day)||0));
+          const amt = Number(inc.amount) || 0;
+          if (!day || !amt) continue;
+          const realDay = Math.min(day, lastDayOf(cur));
+          if (cur.getDate() === realDay){ bal += amt; m.income += amt; totalIncome += amt; }
+        }
+        for (const f of state.fixed){
+          const day = Math.max(1, Math.min(31, Number(f.day)||1));
+          const amt = Number(f.amount) || 0;
+          if (!amt) continue;
+          const realDay = Math.min(day, lastDayOf(cur));
+          if (cur.getDate() === realDay){ bal -= amt; m.fixed += amt; totalFixedSpent += amt; }
+        }
+
+        let flex = 0;
+        if (cur.getTime() === today.getTime()) flex = flexOnDate(key);
+        else if (cur > today) flex = flexDaily;
+        if (flex){ bal -= flex; m.flexible += flex; totalFlex += flex; }
+
+        cur.setDate(cur.getDate() + 1);
+      }
+    }
+
+    const rows = [...map.values()].sort((a,b)=>a.ym.localeCompare(b.ym));
+    let cum = availableAssets;
+    rows.forEach((r,i)=>{
+      r.net = r.income - r.fixed - r.flexible;
+      cum += r.net; r.cum = cum; r.first = (i===0);
+    });
+
+    return {
+      rows, finalBal: bal,
+      totalAssets, frozenAssets, availableAssets, activeTarget, totalTarget,
+      deadline, today, validDeadline,
+      totalIncome, totalFixedSpent, totalFlex, flexDaily,
+      diff: bal - activeTarget
+    };
+  }
+
+  /* ---------- 概览 ---------- */
+  function renderOverview(sim){
+    $('#statTotal').textContent = money(sim.totalAssets);
+    $('#statFrozen').textContent = money(sim.frozenAssets);
+    $('#statAvail').textContent = money(sim.availableAssets);
+
+    const diffEl = $('#statDiff');
+    diffEl.textContent = (sim.diff >= 0 ? '富余 ' : '还差 ') + money(Math.abs(sim.diff));
+    diffEl.className = 'v ' + (sim.diff >= 0 ? 'ok' : 'bad');
+
+    const pct = sim.activeTarget > 0
+      ? Math.min(1, Math.max(0, sim.availableAssets / sim.activeTarget))
+      : (sim.availableAssets > 0 ? 1 : 0);
+    $('#progFill').style.width = (pct*100).toFixed(1) + '%';
+    $('#goalMetaText').textContent = '非冻结目标 ' + money(sim.activeTarget);
+
+    if (sim.validDeadline){
+      const days = Math.max(0, Math.ceil((sim.deadline - sim.today)/86400000));
+      $('#deadlineText').textContent = '截止 ' + dateCNFull(sim.deadline);
+      $('#daysLeftText').textContent = days > 0 ? ('剩余 ' + days + ' 天') : '已到截止日';
+    } else {
+      $('#deadlineText').textContent = '请设置完成时间节点';
+      $('#daysLeftText').textContent = '—';
+    }
+  }
+
+  /* ---------- 目标列表 ---------- */
+  function goalDaysText(g){
+    if (!g.dueDate) return '';
+    const d = parseDate(g.dueDate);
+    if (isNaN(d)) return '';
+    if (g.targetAmount > 0 && g.savedAmount >= g.targetAmount) return '已达成';
+    const days = Math.ceil((d - today0()) / 86400000);
+    if (days < 0) return '已过期';
+    if (days === 0) return '今天截止';
+    return '剩' + days + '天';
+  }
+  function goalDaysClass(g){
+    if (!g.dueDate) return 'g-days';
+    const d = parseDate(g.dueDate);
+    if (isNaN(d)) return 'g-days';
+    if (g.targetAmount > 0 && g.savedAmount >= g.targetAmount) return 'g-days done';
+    const days = Math.ceil((d - today0()) / 86400000);
+    return days < 0 ? 'g-days warn' : 'g-days';
+  }
+
+  function updateGoalSummary(){
+    const active = state.goals.filter(g => !g.frozen);
+    const activeSum = active.reduce((s,g)=>s+(Number(g.targetAmount)||0),0);
+    const withDue = state.goals.filter(g => g.dueDate).length;
+    $('#goalSummary').textContent = '共 ' + state.goals.length + ' 个目标 · 非冻结合计 ' + money(activeSum) +
+      (withDue ? ' · ' + withDue + ' 个已设完成日期' : '');
+  }
+
+  function renderGoalList(){
+    const box = $('#goalList');
+    box.innerHTML = '';
+    if (!state.goals.length){
+      const tip = document.createElement('div');
+      tip.style.cssText = 'font-size:12.5px;color:#94a3b8;padding:6px 2px';
+      tip.textContent = '还没有目标，点下面添加';
+      box.appendChild(tip);
+    }
+    state.goals.forEach(g => {
+      const row = document.createElement('div');
+      row.className = 'goal-row' + (g.frozen ? ' frozen' : '');
+
+      const name = document.createElement('input');
+      name.type = 'text'; name.className = 'g-name'; name.value = g.name; name.placeholder = '目标名称';
+      name.dataset.id = g.id; name.dataset.field = 'name';
+
+      const target = document.createElement('input');
+      target.type = 'number'; target.className = 'g-target'; target.value = g.targetAmount || '';
+      target.placeholder = '目标金额'; target.inputMode = 'decimal'; target.min = 0; target.step = '100';
+      target.dataset.id = g.id; target.dataset.field = 'targetAmount';
+
+      const saved = document.createElement('input');
+      saved.type = 'number'; saved.className = 'g-saved'; saved.value = g.savedAmount || '';
+      saved.placeholder = '已存金额'; saved.inputMode = 'decimal'; saved.min = 0; saved.step = '0.01';
+      saved.dataset.id = g.id; saved.dataset.field = 'savedAmount';
+
+      const due = document.createElement('input');
+      due.type = 'date'; due.className = 'g-due'; due.value = g.dueDate || '';
+      due.dataset.id = g.id; due.dataset.field = 'dueDate';
+      due.title = '完成日期（选填）';
+
+      const days = document.createElement('span');
+      days.className = goalDaysClass(g);
+      days.textContent = goalDaysText(g);
+
+      const frozenBtn = document.createElement('button');
+      frozenBtn.type = 'button';
+      frozenBtn.className = 'frozen-btn' + (g.frozen ? ' on' : '');
+      frozenBtn.textContent = g.frozen ? '❄ 已冻结' : '冻结';
+      frozenBtn.addEventListener('click', () => {
+        g.frozen = !g.frozen;
+        save(); renderGoalList(); refresh();
+        toast(g.frozen ? ('「' + (g.name||'目标') + '」已冻结') : ('「' + (g.name||'目标') + '」已解冻'));
+      });
+
+      const del = document.createElement('button');
+      del.type = 'button'; del.className = 'del-btn'; del.textContent = '×';
+      del.addEventListener('click', () => {
+        state.goals = state.goals.filter(x => x.id !== g.id);
+        save(); renderGoalList(); refresh();
+        toast('已删除目标');
+      });
+
+      row.append(name, target, saved, due, days, frozenBtn, del);
+      box.appendChild(row);
+    });
+    updateGoalSummary();
+  }
+
+  $('#goalList').addEventListener('input', e => {
+    const el = e.target;
+    const id = el.dataset.id, field = el.dataset.field;
+    if (!id || !field || field === 'dueDate') return;
+    const g = state.goals.find(x => String(x.id) === String(id));
+    if (!g) return;
+    if (field === 'name') g.name = el.value;
+    else if (field === 'targetAmount') g.targetAmount = el.value === '' ? 0 : Number(el.value);
+    else if (field === 'savedAmount') g.savedAmount = el.value === '' ? 0 : Number(el.value);
+    save();
+    if (field === 'savedAmount' || field === 'targetAmount'){
+      const row = el.closest('.goal-row');
+      const span = row && row.querySelector('.g-days');
+      if (span){ span.textContent = goalDaysText(g); span.className = goalDaysClass(g); }
+    }
+    updateGoalSummary(); refresh();
+  });
+
+  $('#goalList').addEventListener('change', e => {
+    const el = e.target;
+    if (el.dataset.field !== 'dueDate') return;
+    const g = state.goals.find(x => String(x.id) === String(el.dataset.id));
+    if (!g) return;
+    g.dueDate = el.value;
+    save();
+    const span = el.nextElementSibling;
+    if (span && span.classList.contains('g-days')){
+      span.textContent = goalDaysText(g);
+      span.className = goalDaysClass(g);
+    }
+    updateGoalSummary(); refresh();
+  });
+
+  $('#addGoal').addEventListener('click', () => {
+    const next = state.goals.length + 1;
+    state.goals.push({
+      id: Date.now(),
+      name: '目标' + next,
+      targetAmount: 0,
+      savedAmount: 0,
+      frozen: false,
+      dueDate: ''
+    });
+    save(); renderGoalList(); refresh();
+  });
+
+  /* ---------- 收入 / 固定开销 ---------- */
+  function makeSelect(options, value, cls){
+    const sel = document.createElement('select');
+    sel.className = cls;
+    options.forEach(o => {
+      const op = document.createElement('option');
+      op.textContent = o; op.value = o;
+      if (o === value) op.selected = true;
+      sel.appendChild(op);
+    });
+    return sel;
+  }
+
+  function renderIncomeList(){
+    const box = $('#incomeList');
+    box.innerHTML = '';
+    state.incomes.forEach(inc => {
+      const row = document.createElement('div');
+      row.className = 'row';
+
+      const name = document.createElement('input');
+      name.type = 'text'; name.className = 'f-name'; name.value = inc.name; name.placeholder = '名称';
+      name.dataset.id = inc.id; name.dataset.field = 'name';
+
+      const day = document.createElement('input');
+      day.type = 'number'; day.className = 'f-day'; day.value = inc.day || ''; day.min = 1; day.max = 31;
+      day.placeholder = '日'; day.inputMode = 'numeric';
+      day.dataset.id = inc.id; day.dataset.field = 'day';
+
+      const amount = document.createElement('input');
+      amount.type = 'number'; amount.className = 'f-amt'; amount.value = inc.amount || '';
+      amount.placeholder = '金额'; amount.inputMode = 'decimal'; amount.min = 0; amount.step = '0.01';
+      amount.dataset.id = inc.id; amount.dataset.field = 'amount';
+
+      const months = document.createElement('input');
+      months.type = 'number'; months.className = 'f-months'; months.value = inc.months || 1; months.min = 1; months.max = 60;
+      months.placeholder = '均摊'; months.inputMode = 'numeric';
+      months.dataset.id = inc.id; months.dataset.field = 'months';
+
+      const cat = makeSelect(CATS_INCOME, inc.category || '工资', 'f-cat');
+      cat.dataset.id = inc.id; cat.dataset.field = 'category';
+
+      const del = document.createElement('button');
+      del.type = 'button'; del.className = 'del-btn'; del.textContent = '×';
+      del.addEventListener('click', () => {
+        state.incomes = state.incomes.filter(x => x.id !== inc.id);
+        save(); renderIncomeList(); refresh();
+      });
+
+      row.append(name, day, amount, months, cat, del);
+      box.appendChild(row);
+    });
+  }
+
+  function renderFixedList(){
+    const box = $('#fixedList');
+    box.innerHTML = '';
+    if (!state.fixed.length){
+      const tip = document.createElement('div');
+      tip.style.cssText = 'font-size:12px;color:#94a3b8;padding:5px 2px';
+      tip.textContent = '还没有固定开销，点下面添加';
+      box.appendChild(tip);
+    }
+    state.fixed.forEach(f => {
+      const row = document.createElement('div');
+      row.className = 'row';
+
+      const name = document.createElement('input');
+      name.type = 'text'; name.className = 'f-name'; name.value = f.name; name.placeholder = '如 房租';
+      name.dataset.id = f.id; name.dataset.field = 'name';
+
+      const amount = document.createElement('input');
+      amount.type = 'number'; amount.className = 'f-amt'; amount.value = f.amount || '';
+      amount.placeholder = '金额'; amount.inputMode = 'decimal'; amount.min = 0; amount.step = '0.01';
+      amount.dataset.id = f.id; amount.dataset.field = 'amount';
+
+      const day = document.createElement('input');
+      day.type = 'number'; day.className = 'f-day'; day.value = f.day || 1; day.min = 1; day.max = 31;
+      day.placeholder = '日'; day.inputMode = 'numeric';
+      day.dataset.id = f.id; day.dataset.field = 'day';
+
+      const cat = makeSelect(CATS_FIXED, f.category || '居住', 'f-cat');
+      cat.dataset.id = f.id; cat.dataset.field = 'category';
+
+      const del = document.createElement('button');
+      del.type = 'button'; del.className = 'del-btn'; del.textContent = '×';
+      del.addEventListener('click', () => {
+        state.fixed = state.fixed.filter(x => x.id !== f.id);
+        save(); renderFixedList(); refresh();
+      });
+
+      row.append(name, amount, day, cat, del);
+      box.appendChild(row);
+    });
+  }
+
+  $('#incomeList').addEventListener('input', e => {
+    const el = e.target;
+    const id = el.dataset.id, field = el.dataset.field;
+    if (!id || !field) return;
+    const item = state.incomes.find(x => String(x.id) === String(id));
+    if (!item) return;
+    if (field === 'name') item.name = el.value;
+    else if (field === 'day') item.day = el.value === '' ? 0 : Number(el.value);
+    else if (field === 'amount') item.amount = el.value === '' ? 0 : Number(el.value);
+    else if (field === 'months') item.months = Math.max(1, Number(el.value) || 1);
+    save(); refresh();
+  });
+  $('#incomeList').addEventListener('change', e => {
+    const el = e.target;
+    if (el.tagName !== 'SELECT') return;
+    const item = state.incomes.find(x => String(x.id) === String(el.dataset.id));
+    if (item){ item.category = el.value; save(); refresh(); }
+  });
+
+  $('#fixedList').addEventListener('input', e => {
+    const el = e.target;
+    if (el.tagName === 'SELECT') return;
+    const id = el.dataset.id, field = el.dataset.field;
+    if (!id || !field) return;
+    const item = state.fixed.find(x => String(x.id) === String(id));
+    if (!item) return;
+    if (field === 'name') item.name = el.value;
+    else if (field === 'amount') item.amount = el.value === '' ? 0 : Number(el.value);
+    else if (field === 'day') item.day = Math.max(1, Math.min(31, Number(el.value) || 1));
+    save(); refresh();
+  });
+  $('#fixedList').addEventListener('change', e => {
+    const el = e.target;
+    if (el.tagName !== 'SELECT') return;
+    const item = state.fixed.find(x => String(x.id) === String(el.dataset.id));
+    if (item){ item.category = el.value; save(); refresh(); }
+  });
+
+  $('#addIncome').addEventListener('click', () => {
+    state.incomes.push({ id: Date.now(), name: '', day: 10, amount: 0, months: 1, category: '工资' });
+    save(); renderIncomeList(); refresh();
+  });
+  $('#addFixed').addEventListener('click', () => {
+    state.fixed.push({ id: Date.now(), name: '', amount: 0, day: 1, category: '居住' });
+    save(); renderFixedList(); refresh();
+  });
+
+  /* ---------- 截止日期 ---------- */
+  $('#deadline').addEventListener('change', e => {
+    if (!e.target.value) return;
+    state.deadline = e.target.value;
+    save(); refresh();
+  });
+
+  /* ---------- 日历 ---------- */
+  let calYear = today0().getFullYear();
+  let calMonth = today0().getMonth();
+  let editingKey = null;
+
+  function renderCalendar(){
+    $('#calTitle').textContent = calYear + '年' + (calMonth+1) + '月';
+    const grid = $('#calGrid');
+    grid.innerHTML = '';
+    ['一','二','三','四','五','六','日'].forEach(w => {
+      const h = document.createElement('div'); h.className = 'cal-wd'; h.textContent = w; grid.appendChild(h);
+    });
+    const first = new Date(calYear, calMonth, 1);
+    const offset = (first.getDay() + 6) % 7;
+    const days = new Date(calYear, calMonth+1, 0).getDate();
+    const todayKey = fmtDate(today0());
+    const monthKey = calYear + '-' + pad2(calMonth+1);
+
+    for (let i=0;i<offset;i++){
+      const e = document.createElement('div'); e.className = 'cal-cell empty'; grid.appendChild(e);
+    }
+    let sum = 0;
+    for (let d=1; d<=days; d++){
+      const key = monthKey + '-' + pad2(d);
+      const amt = flexOnDate(key);
+      if (amt) sum += amt;
+      const cell = document.createElement('button');
+      cell.type = 'button';
+      cell.className = 'cal-cell';
+      if (key === todayKey) cell.classList.add('today');
+      if (amt) cell.classList.add('has');
+      cell.dataset.date = key;
+      const dn = document.createElement('span'); dn.className = 'cal-day'; dn.textContent = d;
+      cell.appendChild(dn);
+      if (amt){
+        const av = document.createElement('span'); av.className = 'cal-amt';
+        av.textContent = amt >= 1000 ? (amt/1000).toFixed(1).replace(/\.0$/,'') + 'k' : Math.round(amt);
+        cell.appendChild(av);
+      }
+      grid.appendChild(cell);
+    }
+    $('#calSum').textContent = money(sum);
+  }
+
+  $('#calGrid').addEventListener('click', e => {
+    const cell = e.target.closest('.cal-cell');
+    if (!cell || cell.classList.contains('empty')) return;
+    openEditor(cell.dataset.date);
+  });
+  $('#prevMonth').addEventListener('click', () => {
+    calMonth--; if (calMonth < 0){ calMonth = 11; calYear--; }
+    renderCalendar();
+  });
+  $('#nextMonth').addEventListener('click', () => {
+    calMonth++; if (calMonth > 11){ calMonth = 0; calYear++; }
+    renderCalendar();
+  });
+
+  function openEditor(key){
+    editingKey = key;
+    $('#modalTitle').textContent = dateCNFull(parseDate(key));
+    $('#modalAmt').value = '';
+    $('#modalNote').value = '';
+    renderModalList();
+    $('#modal').classList.add('open');
+  }
+  function closeEditor(){
+    $('#modal').classList.remove('open');
+    editingKey = null;
+  }
+  function renderModalList(){
+    const box = $('#modalList');
+    box.innerHTML = '';
+    const list = state.flexible.filter(r => r.date === editingKey).sort((a,b)=>a.id-b.id);
+    if (!list.length){
+      const tip = document.createElement('div');
+      tip.style.cssText = 'font-size:12px;color:#94a3b8;padding:6px 2px';
+      tip.textContent = '当天还没有开销记录';
+      box.appendChild(tip);
+      return;
+    }
+    list.forEach(r => {
+      const item = document.createElement('div');
+      item.className = 'modal-item';
+      const cat = document.createElement('span'); cat.className = 'mi-cat'; cat.textContent = r.category || '其他';
+      const note = document.createElement('span'); note.className = 'mi-note'; note.textContent = r.note || '';
+      const amt = document.createElement('span'); amt.className = 'mi-amt'; amt.textContent = money(r.amount);
+      const del = document.createElement('button'); del.type='button'; del.className='del-btn'; del.textContent='×';
+      del.addEventListener('click', () => {
+        state.flexible = state.flexible.filter(x => x.id !== r.id);
+        save(); renderModalList(); renderCalendar(); refresh();
+        toast('已删除');
+      });
+      item.append(cat, note, amt, del);
+      box.appendChild(item);
+    });
+  }
+
+  $('#modalAddBtn').addEventListener('click', () => {
+    if (!editingKey) return;
+    const v = Number($('#modalAmt').value);
+    if (!v || v <= 0) return toast('请输入大于 0 的金额');
+    state.flexible.push({
+      id: Date.now() + Math.random(),
+      date: editingKey,
+      amount: Math.round(v*100)/100,
+      category: $('#modalCat').value,
+      note: $('#modalNote').value.trim()
+    });
+    save();
+    $('#modalAmt').value = ''; $('#modalNote').value = '';
+    renderModalList(); renderCalendar(); refresh();
+    toast('已记录 ' + money(v));
+  });
+  $('#modalClose').addEventListener('click', closeEditor);
+  $('#modal').addEventListener('click', e => { if (e.target === $('#modal')) closeEditor(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') closeEditor(); });
+
+  /* ---------- 日均输入 ---------- */
+  function updateFlexHint(){
+    const auto = estimateDailyFlexible();
+    $('#flexDailyHint').textContent = '自动估算：' + money(auto) + ' / 天' +
+      (state.flexDailyOverride !== null ? '（当前使用手动值）' : '');
+  }
+  $('#flexDailyInput').addEventListener('input', e => {
+    const v = e.target.value;
+    state.flexDailyOverride = v === '' ? null : Number(v);
+    save(); updateFlexHint(); refresh();
+  });
+
+  /* ---------- 月度汇总 ---------- */
+  function renderSummary(sim){
+    const tbody = $('#summaryTable tbody');
+    tbody.innerHTML = '';
+    if (!sim.rows.length){
+      const tr = document.createElement('tr');
+      const td = document.createElement('td');
+      td.colSpan = 6;
+      td.style.cssText = 'text-align:center;color:#94a3b8;padding:22px 10px';
+      td.textContent = sim.validDeadline ? '时间节点已过，请重新设置截止日期' : '请先设置完成时间节点';
+      tr.appendChild(td); tbody.appendChild(tr); return;
+    }
+    const addRow = (cells, cls) => {
+      const tr = document.createElement('tr');
+      if (cls) tr.className = cls;
+      cells.forEach((c,i) => {
+        const td = document.createElement('td');
+        td.textContent = c.text;
+        if (c.cls) td.className = c.cls;
+        if (i === 0) td.style.fontWeight = '600';
+        tr.appendChild(td);
+      });
+      tbody.appendChild(tr);
+    };
+    for (const r of sim.rows){
+      const [y,m] = r.ym.split('-');
+      addRow([
+        { text: y + '年' + Number(m) + '月' + (r.first ? '（剩余）' : '') },
+        { text: '+' + money(r.income), cls: r.income ? 'pos' : '' },
+        { text: r.fixed ? '-' + money(r.fixed) : money(0) },
+        { text: r.flexible ? '-' + money(r.flexible) : money(0) },
+        { text: (r.net >= 0 ? '+' : '') + money(r.net), cls: r.net >= 0 ? 'pos' : 'neg' },
+        { text: money(r.cum), cls: 'cum' }
+      ]);
+    }
+    const totalNet = sim.finalBal - sim.availableAssets;
+    addRow([
+      { text: '合计' },
+      { text: '+' + money(sim.totalIncome), cls: 'pos' },
+      { text: '-' + money(sim.totalFixedSpent) },
+      { text: '-' + money(sim.totalFlex) },
+      { text: (totalNet >= 0 ? '+' : '') + money(totalNet), cls: totalNet >= 0 ? 'pos' : 'neg' },
+      { text: money(sim.finalBal), cls: 'cum' }
+    ], 'total-row');
+  }
+
+  /* ---------- 流水明细 ---------- */
+  function renderLedger(sim){
+    const box = $('#ledger');
+    box.innerHTML = '';
+    if (!sim.validDeadline) return;
+
+    const today = today0();
+    const deadline = sim.deadline;
+    const startM = new Date(today.getFullYear(), today.getMonth(), 1);
+    const endM = new Date(deadline.getFullYear(), deadline.getMonth(), 1);
+    let cur = new Date(startM);
+    let guard = 0;
+    let totalEntries = 0;
+    const blocks = [];
+
+    while (cur <= endM && guard++ < 36){
+      const y = cur.getFullYear(), m = cur.getMonth();
+      const ym = y + '-' + pad2(m+1);
+      const daysInMonth = new Date(y, m+1, 0).getDate();
+      const incEntries = [], fixEntries = [], flexEntries = [];
+
+      for (const inc of state.incomes){
+        const day = Math.min(Math.max(1, Number(inc.day)||1), daysInMonth);
+        const d = new Date(y, m, day);
+        if (d < today || d > deadline) continue;
+        const amt = Number(inc.amount) || 0;
+        if (!amt) continue;
+        const months = Math.max(1, Number(inc.months)||1);
+        incEntries.push({
+          date: d, name: inc.name || '收入', amount: amt,
+          category: inc.category || '其他', months,
+          amortized: months > 1 ? amt/months : null
+        });
+      }
+      for (const f of state.fixed){
+        const day = Math.min(Math.max(1, Number(f.day)||1), daysInMonth);
+        const d = new Date(y, m, day);
+        if (d < today || d > deadline) continue;
+        const amt = Number(f.amount) || 0;
+        if (!amt) continue;
+        fixEntries.push({ date: d, name: f.name || '固定开销', amount: amt, category: f.category || '其他' });
+      }
+      state.flexible.filter(r => r.date.slice(0,7) === ym).forEach(r => {
+        flexEntries.push({
+          date: parseDate(r.date), name: r.note || '灵活开销',
+          amount: Number(r.amount) || 0, category: r.category || '其他'
+        });
+      });
+
+      totalEntries += incEntries.length + fixEntries.length + flexEntries.length;
+      const incomeSum = incEntries.reduce((s,x)=>s+x.amount,0);
+      const fixSum = fixEntries.reduce((s,x)=>s+x.amount,0);
+      const flexSum = flexEntries.reduce((s,x)=>s+x.amount,0);
+      const net = incomeSum - fixSum - flexSum;
+
+      if (incEntries.length || fixEntries.length || flexEntries.length){
+        blocks.push({ y, m, ym, incEntries, fixEntries, flexEntries, incomeSum, fixSum, flexSum, net });
+      }
+      cur = new Date(y, m+1, 1);
+    }
+
+    $('#ledgerCount').textContent = totalEntries + ' 笔流水';
+
+    if (!blocks.length){
+      const tip = document.createElement('div');
+      tip.style.cssText = 'font-size:12.5px;color:#94a3b8;padding:8px 2px';
+      tip.textContent = '这段时间还没有流水，去上面添加收入、固定开销或记账吧。';
+      box.appendChild(tip);
+      return;
+    }
+
+    blocks.forEach((b, idx) => {
+      const det = document.createElement('details');
+      det.className = 'month-block';
+      if (idx >= blocks.length - 2) det.open = true;
+
+      const sum = document.createElement('summary');
+      const left = document.createElement('span');
+      left.textContent = b.y + '年' + (b.m+1) + '月';
+      const right = document.createElement('span');
+      right.className = 'msum';
+      right.textContent = '净额 ' + (b.net >= 0 ? '+' : '') + money(b.net);
+      sum.append(left, right);
+      det.appendChild(sum);
+
+      const addSection = (title, rows, type) => {
+        if (!rows.length) return;
+        const sec = document.createElement('div');
+        sec.className = 'led-section';
+        const t = document.createElement('div');
+        t.className = 'led-title';
+        t.textContent = title;
+        sec.appendChild(t);
+        rows.forEach(r => {
+          const row = document.createElement('div');
+          row.className = 'led-row';
+          const date = document.createElement('span');
+          date.className = 'led-date';
+          date.textContent = (r.date.getMonth()+1) + '/' + r.date.getDate();
+          const tag = document.createElement('span');
+          tag.className = 'led-tag' + (type === 'fixed' ? ' fixed' : type === 'flex' ? ' flex' : '');
+          tag.textContent = r.category;
+          const name = document.createElement('span');
+          name.className = 'led-name';
+          name.textContent = r.name;
+          const parts = [date, tag, name];
+          if (type === 'income' && r.months > 1){
+            const am = document.createElement('span');
+            am.className = 'led-amort';
+            am.textContent = '均摊' + r.months + '月 · 每月' + money(r.amortized);
+            parts.push(am);
+          }
+          const amt = document.createElement('span');
+          amt.className = 'led-amt ' + (type === 'income' ? 'in' : 'out');
+          amt.textContent = (type === 'income' ? '+' : '-') + money(r.amount);
+          parts.push(amt);
+          row.append(...parts);
+          sec.appendChild(row);
+        });
+        det.appendChild(sec);
+      };
+
+      addSection('收入', b.incEntries, 'income');
+      addSection('固定开销', b.fixEntries, 'fixed');
+      addSection('灵活开销', b.flexEntries, 'flex');
+
+      box.appendChild(det);
+    });
+  }
+
+  /* ---------- 图表：总资产 + 非冻结两条线 ---------- */
+  function drawChart(sim){
+    const canvas = $('#chart');
+    const wrap = canvas.parentElement;
+    const W = Math.max(260, wrap.clientWidth || 320);
+    const H = 300;
+    const dpr = window.devicePixelRatio || 1;
+    canvas.width = Math.round(W*dpr);
+    canvas.height = Math.round(H*dpr);
+    canvas.style.width = W + 'px';
+    canvas.style.height = H + 'px';
+    const ctx = canvas.getContext('2d');
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    ctx.clearRect(0,0,W,H);
+
+    const pad = { l:56, r:16, t:20, b:36 };
+    const pw = W - pad.l - pad.r;
+    const ph = H - pad.t - pad.b;
+
+    // 两条序列
+    const ptsActive = [{ label: '今天', v: sim.availableAssets }];
+    const ptsTotal  = [{ label: '今天', v: sim.totalAssets }];
+    for (const r of sim.rows){
+      const label = Number(r.ym.split('-')[1]) + '月';
+      ptsActive.push({ label, v: r.cum });
+      ptsTotal.push({ label, v: r.cum + sim.frozenAssets });
+    }
+
+    const allVals = ptsActive.map(p=>p.v).concat(ptsTotal.map(p=>p.v), [sim.activeTarget, sim.totalTarget, 0]);
+    const maxV = Math.max(...allVals, 1) * 1.12;
+    const minV = Math.min(...allVals, 0);
+    const range = (maxV - minV) || 1;
+
+    const X = i => pad.l + (ptsActive.length <= 1 ? pw/2 : (i/(ptsActive.length-1))*pw);
+    const Y = v => pad.t + ph * (1 - (v - minV)/range);
+
+    // 网格 + Y 轴
+    ctx.font = '11px system-ui,-apple-system,sans-serif';
+    ctx.textBaseline = 'middle';
+    for (let i=0;i<=4;i++){
+      const v = minV + range*i/4;
+      const y = Y(v);
+      ctx.beginPath(); ctx.moveTo(pad.l,y); ctx.lineTo(pad.l+pw,y);
+      ctx.strokeStyle = i===0 ? '#dbe4f3' : '#eff3fa'; ctx.lineWidth = 1; ctx.stroke();
+      ctx.fillStyle = '#94a3b8'; ctx.textAlign = 'right';
+      ctx.fillText(shortMoney(v), pad.l-9, y);
+    }
+
+    // 非冻结目标虚线
+    if (sim.activeTarget > 0){
+      const gy = Y(sim.activeTarget);
+      ctx.save(); ctx.setLineDash([5,5]); ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 1.8;
+      ctx.beginPath(); ctx.moveTo(pad.l,gy); ctx.lineTo(pad.l+pw,gy); ctx.stroke(); ctx.restore();
+      ctx.fillStyle = '#f59e0b'; ctx.textAlign = 'left'; ctx.font = '10.5px system-ui,-apple-system,sans-serif';
+      ctx.fillText('非冻结目标 ' + shortMoney(sim.activeTarget), pad.l+6, gy-9);
+    }
+
+    // 总资产面积
+    if (ptsTotal.length > 1){
+      const gradT = ctx.createLinearGradient(0, pad.t, 0, pad.t+ph);
+      gradT.addColorStop(0,'rgba(6,182,212,.12)');
+      gradT.addColorStop(1,'rgba(6,182,212,0)');
+      ctx.beginPath();
+      ctx.moveTo(X(0), Y(minV));
+      ptsTotal.forEach((p,i)=>ctx.lineTo(X(i), Y(p.v)));
+      ctx.lineTo(X(ptsTotal.length-1), Y(minV));
+      ctx.closePath(); ctx.fillStyle = gradT; ctx.fill();
+    }
+
+    // 非冻结面积
+    if (ptsActive.length > 1){
+      const gradA = ctx.createLinearGradient(0, pad.t, 0, pad.t+ph);
+      gradA.addColorStop(0,'rgba(79,70,229,.22)');
+      gradA.addColorStop(1,'rgba(79,70,229,0)');
+      ctx.beginPath();
+      ctx.moveTo(X(0), Y(minV));
+      ptsActive.forEach((p,i)=>ctx.lineTo(X(i), Y(p.v)));
+      ctx.lineTo(X(ptsActive.length-1), Y(minV));
+      ctx.closePath(); ctx.fillStyle = gradA; ctx.fill();
+    }
+
+    // 总资产线
+    if (ptsTotal.length > 1){
+      ctx.beginPath();
+      ptsTotal.forEach((p,i)=> i ? ctx.lineTo(X(i),Y(p.v)) : ctx.moveTo(X(i),Y(p.v)));
+      ctx.strokeStyle = '#06b6d4'; ctx.lineWidth = 2.2; ctx.lineJoin='round'; ctx.lineCap='round';
+      ctx.stroke();
+      const lastT = ptsTotal[ptsTotal.length-1];
+      ctx.beginPath(); ctx.arc(X(ptsTotal.length-1), Y(lastT.v), 4, 0, Math.PI*2);
+      ctx.fillStyle = '#06b6d4'; ctx.fill(); ctx.strokeStyle='#fff'; ctx.lineWidth=1.8; ctx.stroke();
+    }
+
+    // 非冻结线
+    if (ptsActive.length > 1){
+      ctx.beginPath();
+      ptsActive.forEach((p,i)=> i ? ctx.lineTo(X(i),Y(p.v)) : ctx.moveTo(X(i),Y(p.v)));
+      ctx.strokeStyle = '#4f46e5'; ctx.lineWidth = 2.6; ctx.lineJoin='round'; ctx.lineCap='round';
+      ctx.stroke();
+      const lastA = ptsActive[ptsActive.length-1];
+      ctx.beginPath(); ctx.arc(X(ptsActive.length-1), Y(lastA.v), 4.5, 0, Math.PI*2);
+      ctx.fillStyle = lastA.v >= sim.activeTarget ? '#10b981' : '#4f46e5';
+      ctx.fill(); ctx.strokeStyle='#fff'; ctx.lineWidth=2; ctx.stroke();
+    }
+
+    // X 轴标签
+    const step = Math.max(1, Math.ceil(ptsActive.length/6));
+    ctx.textBaseline = 'top'; ctx.fillStyle = '#94a3b8';
+    ctx.font = '10.5px system-ui,-apple-system,sans-serif';
+    ptsActive.forEach((p,i)=>{
+      if (i % step !== 0 && i !== ptsActive.length-1) return;
+      ctx.textAlign = i===0 ? 'left' : (i===ptsActive.length-1 ? 'right' : 'center');
+      ctx.fillText(p.label, X(i), pad.t+ph+9);
+    });
+  }
+
+  /* ---------- 刷新 ---------- */
+  function refresh(){
+    const sim = simulate();
+    renderOverview(sim);
+    renderSummary(sim);
+    renderLedger(sim);
+    drawChart(sim);
+    updateFlexHint();
+  }
+
+  /* ---------- 备份/恢复 ---------- */
+  $('#exportBtn').addEventListener('click', () => {
+    const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = '存款计划备份-' + fmtDate(today0()) + '.json';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url), 1000);
+    toast('备份已导出');
+  });
+  $('#importBtn').addEventListener('click', () => $('#importFile').click());
+  $('#importFile').addEventListener('change', e => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try{
+        const obj = JSON.parse(reader.result);
+        state = migrate(obj);
+        save();
+        syncInputs();
+        renderGoalList(); renderIncomeList(); renderFixedList(); renderCalendar(); refresh();
+        toast('备份已导入');
+      }catch(err){ toast('文件格式不正确'); }
+    };
+    reader.readAsText(file);
+    e.target.value = '';
+  });
+
+  $('#resetBtn').addEventListener('click', () => {
+    if (!confirm('确定要清空所有数据吗？建议先导出备份。')) return;
+    try{
+      localStorage.removeItem(KEY);
+      OLD_KEYS.forEach(k=>localStorage.removeItem(k));
+    }catch(e){}
+    state = defaultState();
+    syncInputs();
+    renderGoalList(); renderIncomeList(); renderFixedList(); renderCalendar(); refresh();
+    toast('已重置');
+  });
+
+  /* ---------- 初始化 ---------- */
+  function syncInputs(){
+    $('#deadline').value = state.deadline;
+    if (state.flexDailyOverride !== null) $('#flexDailyInput').value = state.flexDailyOverride;
+    else $('#flexDailyInput').value = '';
+  }
+
+  function init(){
+    syncInputs();
+    renderGoalList();
+    renderIncomeList();
+    renderFixedList();
+    renderCalendar();
+    refresh();
+
+    let rafId;
+    window.addEventListener('resize', () => {
+      cancelAnimationFrame(rafId);
+      rafId = requestAnimationFrame(() => drawChart(simulate()));
+    });
+    window.addEventListener('beforeunload', save);
+  }
+
+  init();
+})();
+</script>
+</body>
+</html>
